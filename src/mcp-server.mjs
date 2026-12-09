@@ -11,6 +11,7 @@ import { Bridge, describeHub, pickHub, profileDirectoryFor } from "./bridge/brid
 import { DATA_DIR, listHubs } from "./bridge/hubs.mjs";
 import { launchChrome } from "./platform/launcher.mjs";
 import { LoggingStdioTransport } from "./server/tool-log.mjs";
+import { SessionStore } from "./server/session-state.mjs";
 import { buildSnapshot, diffLines, findNode, pageLines, parseRef, renderLines, searchSnapshot } from "./server/snapshot.mjs";
 
 const VERSION = "4.0.0";
@@ -28,7 +29,7 @@ const server = new McpServer(
   {
     instructions: [
       "Controls the Chrome the user uses every day (real sign-ins, cookies, history) through an extension. The AI only works in tabs of the \"AI\" tab group (purple) of the chosen profile.",
-      "Profiles: each Chrome profile with the extension enabled is one profile. Refer to it by the name set in the extension, the profile's display name in Chrome (e.g. Work) or the Chrome account email. If the profile is closed, the MCP server opens it, provided npm run setup has been run. Pass profile to browser_open; later tools with no profile use that profile. With only one connected profile, no profile is needed.",
+      "Profiles: each Chrome profile with the extension enabled is one profile. Refer to it by the name set in the extension, the profile's display name in Chrome (e.g. Work) or the Chrome account email. If the profile is closed, the MCP server opens it, provided npm run setup has been run. Pass profile to browser_open; later tools with no profile use the profile last named in any tool. With several profiles connected, each result names the profile it acted in: check it. With only one connected profile, no profile is needed.",
       "Workflow: browser_open {url} (opens a new tab in the AI group) → browser_snapshot or browser_find → act by ref (e.g. d3-e12) → read the \"Changes\" section of the result instead of taking a new snapshot.",
       "The user may be doing other work on the computer: the AI works in its own Chrome window, does not take focus, and does not move the real mouse or type on the real keyboard. Bring the AI window to the front (browser_open {show: true}, browser_window {visible: true}) only when the user wants to watch.",
       "To work on the page the user is viewing: browser_select_tab {current: true} moves that tab into the AI group. Never touch tabs outside the AI group on your own.",
@@ -46,6 +47,30 @@ const server = new McpServer(
 
 const sessions = new Map();
 let activeProfile;
+const store = new SessionStore(path.join(DATA_DIR, "ext-bridge", "sessions.json"));
+
+/** Makes this the profile of later tools called without one (also saved, for when the client restarts this server). */
+function rememberProfile(profile) {
+  if (profile === activeProfile) return;
+  activeProfile = profile;
+  void store.update((entry) => {
+    entry.profile = profile;
+  });
+}
+
+/** Profile for a tool called without one: the last profile a tool used, also after the client restarted this server. */
+async function defaultProfile() {
+  if (activeProfile) return activeProfile;
+  const saved = (await store.read()).profile;
+  if (!saved) return undefined;
+  try {
+    await pickHub(saved); // only while that profile is connected (never opens Chrome for a remembered name)
+  } catch {
+    return undefined;
+  }
+  activeProfile = saved;
+  return saved;
+}
 let docCounter = 0;
 
 async function connectHub(profile) {
@@ -80,20 +105,69 @@ async function connectHub(profile) {
   }
 }
 
+/**
+ * The session of a profile. Whatever profile a tool works in becomes the default for later tools called without one:
+ * named in any tool (not only browser_open), or picked as the only connected profile. Otherwise a tool that named the
+ * profile and a later one that did not would act in different profiles (the click lands in another profile's tab).
+ */
 async function session(profile, { required = true } = {}) {
   const hub = await connectHub(profile);
+  rememberProfile(profile ?? hub.profileId ?? hub.name);
+  const current = await hubSession(hub);
+  if (required) await currentTab(current);
+  return current;
+}
+
+/** Bridge and state of a connected profile, without making it the default. */
+async function hubSession(hub) {
   let current = sessions.get(hub.file);
   if (current && (current.bridge.closed || current.hub.pid !== hub.pid || current.hub.port !== hub.port)) {
     current.bridge.close();
     current = null;
   }
   if (!current) {
-    current = { hub, bridge: await Bridge.open(hub), tabId: null, tabs: new Map(), notes: [], frameCounter: 0 };
+    current = { hub, bridge: await Bridge.open(hub), tabs: new Map(), notes: [], frameCounter: 0 };
+    // The controlled tab is saved so a restarted server (see session-state.mjs) keeps working in it.
+    let tabId = null;
+    const profileId = hub.profileId ?? hub.file;
+    Object.defineProperty(current, "tabId", {
+      enumerable: true,
+      get: () => tabId,
+      set: (id) => {
+        if (id === tabId) return;
+        tabId = id;
+        void store.update((entry) => {
+          entry.tabs = { ...entry.tabs, [profileId]: id ?? undefined };
+        });
+      },
+    });
+    const saved = (await store.read()).tabs?.[profileId];
+    if (Number.isInteger(saved) && (await current.bridge.call("tabs.get", { tabId: saved }).catch(() => null))?.ai) tabId = saved;
     sessions.set(hub.file, current);
     if (process.env.CHROME_MCP_WINDOW) await current.bridge.call("settings.window", { mode: process.env.CHROME_MCP_WINDOW }).catch(() => {});
   }
-  if (required) await currentTab(current);
   return current;
+}
+
+/**
+ * The connected profile that has this tab. Tab ids are unique across the profiles of one Chrome, and each profile's
+ * extension only sees its own tabs, so a tab id from browser_tabs names its profile. Undefined if none or several match.
+ */
+async function profileOfTab(value) {
+  const tabId = parseTabId(value);
+  const hubs = await listHubs();
+  if (hubs.length < 2) return undefined;
+  const owners = [];
+  for (const hub of hubs) {
+    const s = await hubSession(hub).catch(() => null);
+    if (s && (await call(s, "tabs.get", { tabId }).catch(() => null))) owners.push(hub);
+  }
+  return owners.length === 1 ? owners[0].profileId ?? owners[0].name : undefined;
+}
+
+/** " in profile …" when several profiles are connected, so each result says whose tab it acted on. */
+async function inProfile(s) {
+  return (await listHubs()).length > 1 ? ` in profile ${describeHub(s.hub)}` : "";
 }
 
 const call = (s, method, params, options) => s.bridge.call(method, params, options);
@@ -302,7 +376,7 @@ const clip = (value, limit) => {
 async function report(s, tabId, { summary, mode = "diff", previous, signal }) {
   const tab = await call(s, "tabs.get", { tabId });
   if (!tab) return `${summary}\n\nTab [${tabLabel(tabId)}] is closed.`;
-  const header = `Tab [${tabLabel(tabId)}]: ${clip(tab.title, 120) || "(untitled)"} — ${tab.url}`;
+  const header = `Tab [${tabLabel(tabId)}]${await inProfile(s)}: ${clip(tab.title, 120) || "(untitled)"} — ${tab.url}`;
   if (mode === "none") return `${summary}\n\n${header}`;
   let snapshot;
   try {
@@ -507,7 +581,7 @@ const actions = {
 // ───────────────────────────── Tool registration ─────────────────────────────
 
 const profileSchema = z.string().min(1).optional()
-  .describe("Chrome profile (the name set in the extension or the Chrome account email). Leave empty to use the profile of the last browser_open, or the only connected profile");
+  .describe("Chrome profile (the name set in the extension or the Chrome account email). Leave empty to use the profile last named in any tool (with a tabId: the profile that has that tab), or the only connected profile");
 const refSchema = z.string().optional().describe("Element ref from browser_snapshot or browser_find, e.g. d3-e12");
 const selectorSchema = z.string().optional().describe("CSS selector that matches exactly one element");
 const textTargetSchema = z.string().optional().describe("Visible text of the element (an exact match is preferred if several elements contain this text)");
@@ -546,8 +620,12 @@ async function queueKey(profile) {
 function define(name, { description, input, annotations, handler }) {
   server.registerTool(name, { description, inputSchema: input, annotations }, async (args, extra) => {
     try {
-      if (name === "browser_open" && args.profile) activeProfile = args.profile;
-      const profile = "profile" in input ? (args.profile ?? activeProfile) : undefined;
+      let profile;
+      if ("profile" in input) {
+        // A tab id from browser_tabs belongs to one profile: use that one when no profile is given.
+        if (!args.profile && args.tabId !== undefined) profile = await profileOfTab(args.tabId);
+        profile ??= args.profile ?? await defaultProfile();
+      }
       const job = () => {
         extra.signal.throwIfAborted();
         return handler({ ...args, profile }, extra);
@@ -567,7 +645,8 @@ async function tabList(s, { includeOther = false } = {}) {
   const ai = tabs.filter((tab) => tab.ai);
   const lines = ai.map((tab, index) => `${index}. [${tabLabel(tab.id)}] ${clip(tab.title, 100) || "(untitled)"} — ${clip(tab.url, 200)}${tab.id === s.tabId ? "  ← controlled" : ""}`);
   const others = tabs.filter((tab) => !tab.ai);
-  let text = lines.length ? `Tabs in the AI group:\n${lines.join("\n")}` : "The AI group has no tabs.";
+  const where = await inProfile(s);
+  let text = lines.length ? `Tabs in the AI group${where}:\n${lines.join("\n")}` : `The AI group${where} has no tabs.`;
   if (includeOther && others.length) {
     text += `\n\nOther tabs of the user (not controlled by the AI; browser_select_tab {tabId} moves a tab into the AI group):\n${others.slice(0, 30).map((tab) => `- [${tabLabel(tab.id)}] ${clip(tab.title, 80)} — ${clip(tab.url, 120)}${tab.focused ? " (viewing)" : ""}`).join("\n")}`;
   } else if (others.length) {
@@ -579,7 +658,7 @@ async function tabList(s, { includeOther = false } = {}) {
 // ───────────── Session & tabs ─────────────
 
 define("browser_open", {
-  description: "Connects to the user's Chrome (through the extension) and chooses the profile. Pass url to open the page in a new tab of the \"AI\" tab group (in a separate AI window that does not take the user's focus); leave it empty to use an existing tab in the group. The profile passed here becomes the default for later tools. Returns the tab list and a snapshot.",
+  description: "Connects to the user's Chrome (through the extension) and chooses the profile. Pass url to open the page in a new tab of the \"AI\" tab group (in a separate AI window that does not take the user's focus); leave it empty to use an existing tab in the group. The profile passed here (as to any tool) becomes the default for later tools called without one. Returns the tab list and a snapshot.",
   input: {
     profile: profileSchema,
     url: z.string().optional().describe("URL to open in a new tab of the AI group (https:// may be omitted)"),
@@ -725,7 +804,7 @@ define("browser_snapshot", {
     const tabId = await currentTab(s);
     const snapshot = await capture(s, tabId, { signal });
     const tab = await call(s, "tabs.get", { tabId });
-    const header = `Tab [${tabLabel(tabId)}]: ${clip(tab?.title, 120) || "(untitled)"} — ${tab?.url}`;
+    const header = `Tab [${tabLabel(tabId)}]${await inProfile(s)}: ${clip(tab?.title, 120) || "(untitled)"} — ${tab?.url}`;
     if (!snapshot) return ok(`${header}\n(Chrome does not let extensions read this page.)`);
     let nodes = snapshot.nodes;
     if (ref) {

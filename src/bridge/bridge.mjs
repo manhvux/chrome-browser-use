@@ -137,7 +137,7 @@ export async function pickHub(profile) {
     throw new ToolError("PROFILE_NOT_CONNECTED", `Profile "${profile}" is not connected. Connected profiles: ${hubs.map(describeHub).join("; ")}. Ask the user to open a Chrome window for that profile; if the profile does not have the extension yet, run npm run setup.`);
   }
   if (hubs.length === 1) return hubs[0];
-  throw new ToolError("PROFILE_REQUIRED", `${hubs.length} Chrome profiles are connected: ${hubs.map(describeHub).join("; ")}. Pass profile to browser_open to choose one.`);
+  throw new ToolError("PROFILE_REQUIRED", `${hubs.length} Chrome profiles are connected: ${hubs.map(describeHub).join("; ")}. Pass profile to this tool (e.g. profile: ${JSON.stringify(hubs[0].email || hubs[0].name)}); it then stays the default for later tools called without profile.`);
 }
 
 export const describeHub = (hub) => `"${hub.name}"${hub.email && hub.email !== hub.name ? ` (${hub.email})` : ""}`;

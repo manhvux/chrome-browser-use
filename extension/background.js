@@ -988,14 +988,23 @@ const handlers = {
   },
 
   async "tabs.close"({ tabId }) {
-    await requireAiTab(tabId);
+    const tab = await requireAiTab(tabId);
+    // Closing the last tab of a group makes Chrome keep it as a saved group ("AI" chips piling up in the bookmarks bar).
+    if (tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+      const members = await chrome.tabs.query({ groupId: tab.groupId });
+      if (members.length === 1) await chrome.tabs.ungroup(tabId).catch(() => {});
+    }
     await chrome.tabs.remove(tabId);
     return true;
   },
 
   async "tabs.closeGroup"() {
     const ids = [...aiPopupTabs];
-    for (const id of await aiGroupIds()) ids.push(...(await chrome.tabs.query({ groupId: id })).map((tab) => tab.id));
+    const grouped = [];
+    for (const id of await aiGroupIds()) grouped.push(...(await chrome.tabs.query({ groupId: id })).map((tab) => tab.id));
+    // Ungroup first: removing every tab of a group leaves it behind as a saved group, so each session would add another.
+    if (grouped.length) await chrome.tabs.ungroup(grouped).catch(() => {});
+    ids.push(...grouped);
     if (ids.length) await chrome.tabs.remove(ids).catch(() => {});
     return ids.length;
   },
