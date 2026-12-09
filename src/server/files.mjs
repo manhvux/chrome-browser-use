@@ -40,9 +40,12 @@ async function absoluteUploadPath(dataDir, name, roots) {
   }
   const segments = path.relative(root, file).split(path.sep);
   const home = await realpath(os.homedir());
+  // Windows keeps app settings and browser profiles in AppData; its temp folder (AppData\Local\Temp) stays allowed,
+  // because other tools write their output there.
+  const temp = await realpath(os.tmpdir()).catch(() => os.tmpdir());
   const blocked = segments.some((segment) => segment.startsWith("."))
     || inside(path.join(home, "Library"), file)
-    || inside(path.join(home, "AppData"), file)
+    || (inside(path.join(home, "AppData"), file) && !inside(temp, file))
     || SECRET_FILE.test(path.basename(file));
   // The MCP data folder may hold Chrome profile data (cookies, sign-in sessions): only uploads and downloads are allowed.
   const data = await realpath(dataDir).catch(() => path.resolve(dataDir));

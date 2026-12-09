@@ -35,7 +35,8 @@ test("the profile map matches names and refuses ambiguous display names", async 
     await rememberProfile(dataDir, { profileId: "chrome-aaaa1111", name: "acme", email: "team@example.com" }, { dir: "Profile 3", name: "Work", email: "team@example.com" });
     await rememberProfile(dataDir, { profileId: "chrome-bbbb2222", name: "me@example.com", email: "me@example.com" }, { dir: "Profile 10", name: "Work", email: "me@example.com" });
     const file = path.join(dataDir, "ext-bridge", "profiles.json");
-    assert.equal((await stat(file)).mode & 0o077, 0);
+    // Windows has no POSIX permission bits.
+    if (process.platform !== "win32") assert.equal((await stat(file)).mode & 0o077, 0);
     const map = await readProfileMap(dataDir);
     assert.equal(matchProfile(map, "acme").dir, "Profile 3");
     assert.equal(matchProfile(map, "me").dir, "Profile 10");

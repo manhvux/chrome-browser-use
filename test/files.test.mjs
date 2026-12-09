@@ -48,5 +48,5 @@ test("paths outside the allowed roots or missing files are refused", async () =>
 
 test("upload roots default to home and honour CHROME_MCP_UPLOAD_DIRS", () => {
   assert.deepEqual(uploadRoots({}), [os.homedir()]);
-  assert.deepEqual(uploadRoots({ CHROME_MCP_UPLOAD_DIRS: `~/Videos${path.delimiter}/tmp/x` }), [path.join(os.homedir(), "Videos"), "/tmp/x"]);
+  assert.deepEqual(uploadRoots({ CHROME_MCP_UPLOAD_DIRS: `~/Videos${path.delimiter}/tmp/x` }), [path.join(os.homedir(), "Videos"), path.resolve("/tmp/x")]);
 });
