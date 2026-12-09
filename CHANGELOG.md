@@ -2,6 +2,16 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- With several Chrome profiles connected, tools called without `profile` (such as `browser_upload`) no longer fail with `PROFILE_REQUIRED` after the MCP client restarts the server (the Gemini Mac app stops idle servers) or after a second profile connects. The chosen profile and the controlled tab are kept per client in `data/ext-bridge/sessions.json`, and a profile picked because it was the only one connected stays the default.
+- The `PROFILE_REQUIRED` error now says to pass `profile` to the tool itself, with an example name.
+- With several Chrome profiles connected, a tool called without `profile` no longer acts in another profile's tab after an earlier tool named a profile. The default profile was only changed by `browser_open`, so after `browser_upload {profile: B}` a later `browser_click` without profile clicked in profile A's tab. Now the profile last named in any tool (or picked as the only connected one) is the default, and a profile that fails to connect never becomes it.
+- `browser_select_tab` and `browser_close_tab` with a `tabId` and no `profile` use the profile that has that tab, instead of failing with `NOT_FOUND` in the default profile.
+- With several profiles connected, results name the profile next to the tab (`Tab [t123] in profile "work@example.com"`), and so does the tab list.
+
 ## 4.0.0 — 2026-12-09
 
 First public release, at [github.com/manhvux/chrome-browser-use](https://github.com/manhvux/chrome-browser-use).

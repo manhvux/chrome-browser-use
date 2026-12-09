@@ -59,7 +59,7 @@
     "launcher:uninstall": "node ./bin/chrome-browser-use.mjs launcher uninstall",
     "launcher:status": "node ./bin/chrome-browser-use.mjs launcher status",
     "test": "node --test",
-    "test:unit": "node --test test/files.test.mjs test/hubs.test.mjs test/launcher.test.mjs test/profiles.test.mjs test/tool-log.test.mjs test/platform.test.mjs"
+    "test:unit": "node --test test/files.test.mjs test/hubs.test.mjs test/launcher.test.mjs test/profiles.test.mjs test/tool-log.test.mjs test/platform.test.mjs test/session-state.test.mjs test/profile-routing.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.25.0",
