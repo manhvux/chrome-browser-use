@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Use MCP for Chrome",
+  "short_name": "Browser Use MCP",
+  "version": "4.0.0",
+  "description": "Lets AI assistants work in your everyday Chrome through a local MCP server, only inside a purple \"AI\" tab group.",
+  "homepage_url": "https://github.com/manhvux/chrome-browser-use",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl6vqPGXMHTqc/D8XUNYNeVXfW3f3ixH4pyZZnryvgi/PBiDKDySyKbhabYLxKHV2afPwcUMyK/lqq1+d/HKdRH0yljsx0UaTeIl5ArwVF0DJbBvlxRPZ2s32msA3f6gnbJ13zJiMRIkAqy4diEJU3QIM0mrR/vFHw+Trf4cL2FRxE1mMzrekckWCQJvZV8YBMlou21pRHejGvICfj2H0yi8RXSMNQoMTt9nWkETO6nPXAoUDl2RrHknrNbVV76dOenAZhCkUsoi1swTrYi0V7DThny4AS4do4X1PVy4Ul5Ge3w3Q1+Moi516GQiSzBOIiug49ho6XUaWt9jrDbI+7wIDAQAB",
+  "minimum_chrome_version": "116",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "scripting",
+    "nativeMessaging",
+    "storage",
+    "alarms",
+    "webNavigation",
+    "debugger",
+    "identity",
+    "identity.email",
+    "downloads",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "Browser Use MCP",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    },
+    "default_popup": "options.html"
+  }
+}

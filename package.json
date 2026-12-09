@@ -1,0 +1,68 @@
+{
+  "name": "chrome-browser-use",
+  "version": "4.0.0",
+  "description": "MCP server that lets AI assistants (Claude, Codex, Gemini, Cursor, ...) work in your everyday Chrome through an extension, only inside a purple \"AI\" tab group.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "chrome",
+    "chrome-extension",
+    "browser-automation",
+    "ai-agent",
+    "claude",
+    "gemini",
+    "codex",
+    "native-messaging"
+  ],
+  "homepage": "https://github.com/manhvux/chrome-browser-use#readme",
+  "bugs": {
+    "url": "https://github.com/manhvux/chrome-browser-use/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manhvux/chrome-browser-use.git"
+  },
+  "license": "MIT",
+  "author": "Manh Vu (https://github.com/manhvux)",
+  "type": "module",
+  "bin": {
+    "chrome-browser-use": "bin/chrome-browser-use.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "extension/",
+    "assets/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
+  "scripts": {
+    "setup": "node ./bin/chrome-browser-use.mjs setup",
+    "status": "node ./bin/chrome-browser-use.mjs status",
+    "config": "node ./bin/chrome-browser-use.mjs config",
+    "uninstall-host": "node ./bin/chrome-browser-use.mjs uninstall",
+    "mcp": "node ./src/mcp-server.mjs",
+    "ext:setup": "node ./bin/chrome-browser-use.mjs setup",
+    "ext:install": "node ./bin/chrome-browser-use.mjs install",
+    "ext:uninstall": "node ./bin/chrome-browser-use.mjs uninstall",
+    "ext:status": "node ./bin/chrome-browser-use.mjs status",
+    "launcher:install": "node ./bin/chrome-browser-use.mjs launcher install",
+    "launcher:uninstall": "node ./bin/chrome-browser-use.mjs launcher uninstall",
+    "launcher:status": "node ./bin/chrome-browser-use.mjs launcher status",
+    "test": "node --test",
+    "test:unit": "node --test test/files.test.mjs test/hubs.test.mjs test/launcher.test.mjs test/profiles.test.mjs test/tool-log.test.mjs test/platform.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "zod": "^3.24.0"
+  }
+}

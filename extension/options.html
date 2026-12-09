@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser Use MCP for Chrome</title>
+<style>
+  body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; margin: 16px; min-width: 320px; color: #1f2328; }
+  h1 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 12px; }
+  h1 img { width: 20px; height: 20px; flex: none; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; border: 1px solid #c8ccd1; border-radius: 6px; }
+  .hint { color: #59636e; font-size: 12px; margin: 4px 0 12px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #c8ccd1; background: #f6f8fa; cursor: pointer; }
+  #status { margin-top: 12px; padding: 8px; border-radius: 6px; background: #f6f8fa; white-space: pre-wrap; }
+  .ok { color: #1a7f37; } .bad { color: #cf222e; }
+</style>
+</head>
+<body>
+  <h1><img src="icons/icon-32.png" alt="">Browser Use MCP for Chrome</h1>
+  <label for="name">Profile name for the AI</label>
+  <input id="name" placeholder="e.g. work">
+  <p class="hint">The AI picks this profile with <code>browser_open {profile: "name"}</code>. Leave empty to use the Chrome account email.</p>
+  <label for="mode" style="margin-top:12px">Where AI tabs open</label>
+  <select id="mode" style="width:100%;padding:6px;font:inherit;border-radius:6px">
+    <option value="separate">Separate AI window that does not take focus (recommended)</option>
+    <option value="shared">Background tabs in the window I am using</option>
+  </select>
+  <div class="row"><button id="save">Save</button><button id="reconnect">Reconnect</button></div>
+  <div id="status">Checking…</div>
+  <script src="options.js"></script>
+</body>
+</html>
