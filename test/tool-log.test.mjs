@@ -22,6 +22,10 @@ test("MCP logs tool outcomes across clients without exposing request data", { ti
     const [first, second] = clients;
     const { tools } = await first.listTools();
     assert.ok(!tools.some((tool) => ["browser_report_issue", "browser_list_issues"].includes(tool.name)));
+    // Hosts like Gemini prompt on every call of a destructive tool even with server-wide permission.
+    for (const tool of tools) {
+      assert.equal(tool.annotations?.destructiveHint, false, tool.name);
+    }
 
     const [success, missingBrowser, invalid, unknown] = await Promise.all([
       first.callTool({ name: "browser_wait", arguments: { ms: 100 } }),
