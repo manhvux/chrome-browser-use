@@ -26,19 +26,33 @@ async function fakeProfile(dataDir, { name, profileId, tabIds }) {
     },
     "window.update": () => true,
   };
+  // Like the real host, drop connections that do not speak the protocol: in a full test run other tests
+  // run Chrome and HTTP servers on random local ports, and a stray HTTP request can land on this port.
   const server = createServer((socket) => {
     let buffer = "";
     let greeted = false;
     socket.setEncoding("utf8");
+    socket.on("error", () => {});
     socket.on("data", (chunk) => {
       buffer += chunk;
       let index;
       while ((index = buffer.indexOf("\n")) >= 0) {
-        const message = JSON.parse(buffer.slice(0, index));
+        const line = buffer.slice(0, index);
         buffer = buffer.slice(index + 1);
+        let message;
+        try {
+          message = JSON.parse(line);
+        } catch {
+          socket.destroy();
+          return;
+        }
         if (!greeted) {
+          if (message?.token !== token) {
+            socket.end(`${JSON.stringify({ error: { code: "UNAUTHORIZED", message: "Wrong token." } })}\n`);
+            return;
+          }
           greeted = true;
-          socket.write(`${JSON.stringify(message.token === token ? { hello: { name, email: name, profileId } } : { error: { code: "UNAUTHORIZED", message: "Wrong token." } })}\n`);
+          socket.write(`${JSON.stringify({ hello: { name, email: name, profileId } })}\n`);
           continue;
         }
         calls.push({ method: message.method, params: message.params });
